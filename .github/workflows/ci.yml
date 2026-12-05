@@ -1,5 +1,8 @@
 name: ci
 
+# Format, vet, tests (incl. offline and architecture checks), lint.
+# Security scans live in security.yml so they can also run on a schedule.
+
 on:
   push:
     branches: [main]
@@ -27,7 +30,3 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
-      - name: gosec
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet ./...
-      - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
