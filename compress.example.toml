@@ -1,0 +1,13 @@
+# compress settings. Every key is optional: an absent key keeps the preset's value.
+# Precedence, lowest first: preset < this file < command-line flags.
+# Unknown keys are an error, so a typo cannot pass silently.
+
+[image]
+preset        = "standard"  # archive | standard | small
+format        = "jpeg"      # jpeg | png
+max_long_edge = 1600        # px; downscale only, never upscale
+min_long_edge = 1200        # px; floor when shrinking to meet target_kb (keeps small print readable)
+quality       = 85          # JPEG quality to start from, 1-100
+min_quality   = 70          # lowest JPEG quality allowed to meet target_kb
+target_kb     = 500         # KB (1 KB = 1000 bytes); 0 = only "never larger than the input"
+grayscale     = false       # drop colour

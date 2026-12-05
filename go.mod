@@ -1,6 +1,8 @@
-module github.com/prastuvwxyz/idcompress
+module github.com/prastuvwxyz/compress
 
-go 1.26.2
+go 1.26.0
+
+toolchain go1.26.11
 
 require (
 	github.com/pelletier/go-toml/v2 v2.4.3

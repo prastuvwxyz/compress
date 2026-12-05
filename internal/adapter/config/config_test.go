@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/prastuvwxyz/idcompress/internal/domain"
+	imagedomain "github.com/prastuvwxyz/compress/internal/image/domain"
 )
 
-func write(t *testing.T, body string) string {
+func writeConfig(t *testing.T, body string) string {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "c.toml")
+	p := filepath.Join(t.TempDir(), "compress.toml")
 	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -20,29 +20,41 @@ func write(t *testing.T, body string) string {
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
-	preset, o, err := Load(write(t, "preset = \"small\"\nformat = \"jpg\"\ntarget_kb = 150\ngrayscale = true\n"))
+	l, err := Load(writeConfig(t, "[image]\npreset = \"small\"\nformat = \"jpg\"\ntarget_kb = 150\ngrayscale = true\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preset != "small" || *o.Format != domain.FormatJPEG || *o.TargetBytes != 150_000 || !*o.Grayscale {
-		t.Fatalf("got preset=%q %+v", preset, o)
+	o := l.Overrides
+	if l.Preset != "small" || *o.Format != imagedomain.FormatJPEG || *o.TargetBytes != 150_000 || !*o.Grayscale {
+		t.Fatalf("got %+v", l)
 	}
 	if o.Quality != nil || o.MaxLongEdge != nil {
 		t.Fatal("absent keys must stay nil so the preset value is kept")
 	}
 }
 
-func TestLoadRejectsUnknownKey(t *testing.T) {
+func TestLoadEmptyFileIsNoOp(t *testing.T) {
 	t.Parallel()
-	_, _, err := Load(write(t, "qualty = 80\n"))
-	if err == nil || !strings.Contains(err.Error(), "qualty") {
-		t.Fatalf("want error naming the typo, got %v", err)
+	l, err := Load(writeConfig(t, ""))
+	if err != nil || l.Preset != "" || l.Overrides != (imagedomain.Overrides{}) {
+		t.Fatalf("got %+v, %v", l, err)
 	}
 }
 
-func TestLoadRejectsBadFormat(t *testing.T) {
+func TestLoadRejects(t *testing.T) {
 	t.Parallel()
-	if _, _, err := Load(write(t, "format = \"gif\"\n")); err == nil {
-		t.Fatal("want error")
+	cases := map[string]struct{ body, mention string }{
+		"typo in key":       {"[image]\nqualty = 80\n", "qualty"},
+		"key outside table": {"quality = 80\n", "quality"},
+		"bad format":        {"[image]\nformat = \"gif\"\n", "gif"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := Load(writeConfig(t, c.body))
+			if err == nil || !strings.Contains(err.Error(), c.mention) {
+				t.Fatalf("want error mentioning %q, got %v", c.mention, err)
+			}
+		})
 	}
 }

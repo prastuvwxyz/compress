@@ -1,71 +1,150 @@
-# idcompress
+# compress
 
-Kompres foto kartu identitas (KTP, SIM, paspor) tanpa AI. Satu binary Go, tanpa cgo.
+Local, deterministic file compression. **No network. No AI. No cloud.**
 
-Semua langkahnya algoritma klasik yang deterministik: input yang sama selalu menghasilkan
-output yang sama byte per byte. Tidak ada model, tidak ada upscaling, tidak ada "enhance".
+`compress` shrinks files on your own machine with classic, well-understood
+algorithms. It is built for sensitive documents (identity cards, passports,
+contracts, medical scans) that should never be uploaded to an online
+compressor, and for **AI agents**, which can call it as a local tool instead of
+sending a user's documents to a cloud service.
 
-## Yang dilakukan, berurutan
+Today it compresses **images**. Each media kind lives in its own module, so
+other kinds can be added without touching the image code.
 
-1. **Tegakkan foto** sesuai tag EXIF Orientation (foto HP sering tersimpan miring).
-2. **Kecilkan** sampai sisi terpanjang ≤ `max_long_edge` dengan Catmull-Rom (bicubic).
-   Foto yang sudah kecil tidak diperbesar.
-3. **Cari quality JPEG tertinggi** di rentang `[min_quality, quality]` yang muat di
-   `target_kb` (binary search). 1 KB = 1000 byte, sama seperti hitungan Finder di Mac.
-4. Kalau `min_quality` pun belum muat, **kecilkan lagi 10 % per putaran**, tapi tidak
-   pernah di bawah `min_long_edge`. Kalau tetap tidak muat, file tetap ditulis dengan
-   ukuran terkecil yang diizinkan dan laporan menandai `target not met`. Teks yang
-   terbaca lebih penting dari batas ukuran.
-5. **Metadata dibuang** (EXIF, GPS, model HP). File output ditulis `0600`.
+## Guarantees
 
-## Preset
+Each guarantee is enforced by code or by a test, not only by this text.
 
-| Preset | Sisi terpanjang | Lantai | Quality | Quality min | Batas | Untuk |
-|---|---|---|---|---|---|---|
-| `archive` | 2400 px | 2400 px | 92 | 92 | – | arsip, nyaris tanpa kehilangan |
-| `standard` (default) | 1600 px | 1200 px | 85 | 70 | 500 KB | upload / KYC |
-| `small` | 1200 px | 1000 px | 80 | 60 | 200 KB | form dengan batas lampiran ketat |
+| Guarantee | Enforced by |
+|---|---|
+| Never opens a network connection or runs another program | `internal/archtest`: the test fails if the binary links `net`, `net/http`, `crypto/tls`, `os/exec` or `plugin` |
+| No AI or learned model: same input + same settings = same output, byte for byte | only standard decoders/encoders and Catmull-Rom resampling (`internal/image/adapter/imagecodec`) |
+| Output is never larger than the input | `kernel.CapFor`; tested in `internal/kernel` and `internal/image/usecase` |
+| Metadata removed (EXIF, GPS location, camera model) | the encoder writes pixels only; tested in `imagecodec` |
+| The input is never overwritten, and nothing is written through a symlink | `internal/adapter/fsstore` (temp file + link/rename, `Lstat` checks); tested |
+| Output files are owner-only (`0600`) | `fsstore.Write`; tested |
+| Hostile files are refused before they exhaust memory | 256 MB input cap, 100-megapixel cap read from the header, WebP frame-size check |
+| Clean security scans | CI runs `govulncheck`, `gosec` and `golangci-lint` on every push |
 
-Dasar angkanya: kartu ID-1 berukuran 85,6 × 54 mm, jadi 1000 px di sisi panjang kartu
-≈ 300 dpi, batas umum agar NIK dan tulisan kecil terbaca. Foto HP jarang terisi penuh
-oleh kartu, karena itu batasnya lebih besar dari 1000 px.
-
-## Pakai
+## Install
 
 ```sh
-make build                                   # → bin/idcompress
-./bin/idcompress ktp.jpg                     # → ktp.min.jpg di sebelahnya, preset standard
-./bin/idcompress -preset small -o out/ fotos/   # satu folder (rekursif), struktur dicerminkan di out/
-./bin/idcompress -target-kb 150 -grayscale ktp.jpg
-./bin/idcompress -config config.example.toml fotos/
-./bin/idcompress -presets                    # tampilkan preset
+go install github.com/prastuvwxyz/compress/cmd/compress@latest
 ```
 
-Flag: `-preset`, `-config`, `-o`, `-workers`, `-force`, `-format`, `-max-long-edge`,
-`-min-long-edge`, `-quality`, `-min-quality`, `-target-kb`, `-grayscale`.
-Urutan prioritas: preset < file config < flag.
+Or from a checkout: `make install`. Both put the binary in `$(go env GOPATH)/bin`
+(or `GOBIN`).
 
-Input: JPEG, PNG, WebP, BMP, TIFF. **HEIC (default iPhone) belum didukung** karena butuh
-cgo; ubah dulu dengan `sips -s format jpeg in.heic --out in.jpg` di Mac.
+> **macOS:** macOS ships an unrelated `/usr/bin/compress` (the 1980s LZW tool).
+> Make sure your Go bin directory comes **before** `/usr/bin` in `PATH`, and
+> check with `which compress`.
 
-Pengaman: menolak output yang akan menimpa file input, tidak menimpa output yang sudah ada
-tanpa `-force`, menolak gambar > 100 MP sebelum di-decode (decompression bomb).
-
-Exit code: `0` semua berhasil · `1` ada file gagal · `2` argumen/config salah.
-
-## Struktur
-
-```
-cmd/idcompress/              CLI: parse flag, baca file, panggil usecase, cetak laporan
-internal/domain/             Settings (immutable), preset, FitWithin
-internal/port/               interface Codec + Transformer
-internal/usecase/            keputusan: ukuran mana, quality berapa
-internal/adapter/imagecodec/ decode/encode stdlib, EXIF orientation, resize x/image
-internal/adapter/config/     baca TOML
-```
-
-## Cek
+## Use
 
 ```sh
-make check   # gofmt, vet, golangci-lint, test -race, gosec, govulncheck
+compress photo.jpg                          # → photo.min.jpg beside it (preset "standard")
+compress --target-kb 200 photo.jpg          # at most 200 KB (1 KB = 1000 bytes, as Finder counts)
+compress --preset small ~/scans             # a whole directory, recursively
+compress --out ~/Desktop/small ~/scans      # mirror the tree under another directory
+compress --json photo.jpg                   # machine-readable report, for scripts and AI agents
+compress presets                            # list presets
 ```
+
+Exit codes: `0` every file written · `1` at least one file failed · `2` bad
+arguments or settings (nothing written).
+
+### Presets (images)
+
+| Preset | Long edge | Floor | Quality | Min quality | Target |
+|---|---|---|---|---|---|
+| `archive` | 2400 px | 2400 px | 92 | 92 | none |
+| `standard` (default) | 1600 px | 1200 px | 85 | 70 | 500 KB |
+| `small` | 1200 px | 1000 px | 80 | 60 | 200 KB |
+
+Why these numbers: an ID-1 card (identity card, driving licence) is 85.6 × 54 mm,
+so 1000 px across the card is about 300 dpi, the usual floor for reading small
+print. A photo rarely fills its frame with the card, so the caps are larger.
+
+### Settings
+
+Every preset value can be changed with a flag or in a TOML file
+(`--config`, see [`compress.example.toml`](compress.example.toml)).
+Precedence, lowest first: preset → config file → flags.
+
+| Flag | Config key (`[image]`) | Meaning |
+|---|---|---|
+| `--preset` | `preset` | starting point |
+| `--format` | `format` | `jpeg` or `png` |
+| `--max-long-edge` | `max_long_edge` | longest side in px; downscale only |
+| `--min-long-edge` | `min_long_edge` | never shrink below this to meet the target |
+| `--quality` | `quality` | JPEG quality to start from |
+| `--min-quality` | `min_quality` | lowest JPEG quality allowed |
+| `--target-kb` | `target_kb` | size target; 0 = only "never larger than the input" |
+| `--grayscale` | `grayscale` | drop colour |
+| `--out`, `-o` | | output directory |
+| `--force` | | replace existing outputs (never through a symlink) |
+| `--workers` | | files in parallel (default: CPU count) |
+| `--json` | | JSON report |
+
+Inputs: JPEG, PNG, WebP, BMP, TIFF, recognised by their content, not their
+name. HEIC is not supported (it would need cgo); on macOS convert first with
+`sips -s format jpeg in.heic --out in.jpg`.
+
+## How an image is compressed
+
+1. **Upright:** the EXIF orientation is applied (phones store photos sideways).
+2. **Downscale** to `max_long_edge` with Catmull-Rom (bicubic). Never upscale.
+3. **Quality search:** the highest JPEG quality in `[min_quality, quality]` that
+   fits the cap (binary search). The cap is the target, or the input's own size
+   if that is smaller.
+4. **Shrink** 10 % per round if `min_quality` is not enough, never below
+   `min_long_edge`. If the cap still cannot be met, the smallest permitted
+   output is written and reported as `target not met`: readable content wins
+   over the size target.
+5. **Write** without metadata, atomically, owner-only.
+
+## For AI agents
+
+Run `compress --json <paths>` and read `items[].ok`, `items[].output`,
+`items[].output_bytes`, `items[].target_met` and `summary`. Nothing leaves the
+machine, and the agent never needs to see or upload the file's content.
+
+## Architecture
+
+Hexagonal, one module per media kind, enforced by `internal/archtest`:
+
+```
+cmd/compress/                    wiring only
+internal/
+  kernel/                        shared kernel (standard library only): size cap, media kinds, output names
+  image/
+    domain/                      settings, presets, geometry: pure rules
+    port/                        Codec, Transformer
+    usecase/                     which size, which quality
+    adapter/imagecodec/          decoders/encoders, EXIF orientation, resampling
+  batch/
+    domain/                      request, jobs, report, errors
+    port/                        Store, Compressor, Runner
+    usecase/                     expand inputs, name outputs, overwrite policy, route by kind
+  adapter/
+    fsstore/                     local files: safe reads and writes
+    config/                      TOML
+    cli/                         flags in, table/JSON out
+  archtest/                      offline + layer-boundary tests
+```
+
+Adding a media kind means adding `internal/<kind>/{domain,port,usecase,adapter}`,
+its signatures in `kernel/media.go`, and one line in `cmd/compress/main.go`.
+
+## Development
+
+```sh
+make test    # unit, end-to-end, offline and architecture tests, with -race
+make check   # + gofmt, vet, golangci-lint, gosec, govulncheck
+```
+
+The Go toolchain is pinned in `go.mod` to a patched release.
+
+## Security
+
+See [SECURITY.md](SECURITY.md). License: [MIT](LICENSE).

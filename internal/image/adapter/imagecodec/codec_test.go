@@ -8,7 +8,7 @@ import (
 	"image/jpeg"
 	"testing"
 
-	"github.com/prastuvwxyz/idcompress/internal/domain"
+	"github.com/prastuvwxyz/compress/internal/image/domain"
 )
 
 // labelled returns a w×h image whose pixel (x,y) has R=x, G=y.

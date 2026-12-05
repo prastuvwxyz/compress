@@ -1,4 +1,5 @@
-// Package config reads the optional TOML settings file into domain overrides.
+// Package config reads the optional TOML settings file. Each media kind has its
+// own table ([image], …) so new kinds add a table without breaking old files.
 package config
 
 import (
@@ -9,11 +10,16 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"github.com/prastuvwxyz/idcompress/internal/domain"
+	imagedomain "github.com/prastuvwxyz/compress/internal/image/domain"
+	"github.com/prastuvwxyz/compress/internal/kernel"
 )
 
-// File is the TOML shape. Every key is optional; an absent key keeps the preset's value.
-type File struct {
+// file is the TOML shape. Every key is optional.
+type file struct {
+	Image imageTable `toml:"image"`
+}
+
+type imageTable struct {
 	Preset      string `toml:"preset"`
 	Format      string `toml:"format"`
 	MaxLongEdge *int   `toml:"max_long_edge"`
@@ -24,34 +30,40 @@ type File struct {
 	Grayscale   *bool  `toml:"grayscale"`
 }
 
-// Load reads path; unknown keys are an error so a typo does not pass silently.
-func Load(path string) (preset string, o domain.Overrides, err error) {
-	raw, err := os.ReadFile(path) // #nosec G304 -- the path is the user's own --config argument
+// Load reads path into the image settings layer. Unknown keys are an error, so
+// a typo cannot pass silently.
+func Load(path string) (imagedomain.Layer, error) {
+	raw, err := os.ReadFile(path) // #nosec G304 -- the user's own --config argument
 	if err != nil {
-		return "", o, fmt.Errorf("read config: %w", err)
+		return imagedomain.Layer{}, fmt.Errorf("read config: %w", err)
 	}
-	var f File
+	var f file
 	dec := toml.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
 		var strict *toml.StrictMissingError
 		if errors.As(err, &strict) {
-			return "", o, fmt.Errorf("config %s has unknown key(s):\n%s", path, strict.String())
+			return imagedomain.Layer{}, fmt.Errorf("config %s has unknown key(s):\n%s", path, strict.String())
 		}
-		return "", o, fmt.Errorf("parse config %s: %w", path, err)
+		return imagedomain.Layer{}, fmt.Errorf("parse config %s: %w", path, err)
 	}
-	if f.Format != "" {
-		fm, err := domain.ParseFormat(f.Format)
+	return f.Image.layer()
+}
+
+func (t imageTable) layer() (imagedomain.Layer, error) {
+	l := imagedomain.Layer{Preset: t.Preset}
+	if t.Format != "" {
+		fm, err := imagedomain.ParseFormat(t.Format)
 		if err != nil {
-			return "", o, err
+			return imagedomain.Layer{}, err
 		}
-		o.Format = &fm
+		l.Overrides.Format = &fm
 	}
-	o.MaxLongEdge, o.MinLongEdge = f.MaxLongEdge, f.MinLongEdge
-	o.Quality, o.MinQuality, o.Grayscale = f.Quality, f.MinQuality, f.Grayscale
-	if f.TargetKB != nil {
-		b := domain.KBToBytes(*f.TargetKB)
+	o := &l.Overrides
+	o.MaxLongEdge, o.MinLongEdge, o.Quality, o.MinQuality, o.Grayscale = t.MaxLongEdge, t.MinLongEdge, t.Quality, t.MinQuality, t.Grayscale
+	if t.TargetKB != nil {
+		b := kernel.KBToBytes(*t.TargetKB)
 		o.TargetBytes = &b
 	}
-	return f.Preset, o, nil
+	return l, nil
 }

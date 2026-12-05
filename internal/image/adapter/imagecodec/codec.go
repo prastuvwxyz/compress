@@ -17,7 +17,7 @@ import (
 	_ "golang.org/x/image/tiff" // register TIFF decoder
 	_ "golang.org/x/image/webp" // register WebP decoder
 
-	"github.com/prastuvwxyz/idcompress/internal/domain"
+	"github.com/prastuvwxyz/compress/internal/image/domain"
 )
 
 // ErrTooLarge rejects images whose pixel count would exhaust memory (decompression bombs).
@@ -79,8 +79,8 @@ type Transformer struct{}
 
 // Resize uses Catmull-Rom (bicubic), which widens its kernel when downscaling,
 // so fine text is filtered instead of aliased.
-func (Transformer) Resize(img image.Image, w, h int) image.Image {
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+func (Transformer) Resize(img image.Image, d domain.Dimensions) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, d.Width, d.Height))
 	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Src, nil)
 	return dst
 }

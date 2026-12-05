@@ -1,10 +1,10 @@
-// Package port holds the interfaces the compression usecase needs.
+// Package port holds the interfaces the image usecase needs.
 package port
 
 import (
 	"image"
 
-	"github.com/prastuvwxyz/idcompress/internal/domain"
+	"github.com/prastuvwxyz/compress/internal/image/domain"
 )
 
 // Codec turns file bytes into pixels and back.
@@ -16,8 +16,8 @@ type Codec interface {
 	Encode(img image.Image, f domain.Format, quality int) ([]byte, error)
 }
 
-// Transformer changes pixels deterministically (classic resampling, no AI).
+// Transformer changes pixels with classic, deterministic resampling.
 type Transformer interface {
-	Resize(img image.Image, w, h int) image.Image
+	Resize(img image.Image, d domain.Dimensions) image.Image
 	Grayscale(img image.Image) image.Image
 }

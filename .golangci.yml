@@ -1,0 +1,15 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gosec
+    - misspell
+    - unconvert
+    - unparam
+  exclusions:
+    rules:
+      # Tests build binary fixtures from small constants (G115) and read files
+      # they created in t.TempDir() (G304). Production code is held to both.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G115|G304"
