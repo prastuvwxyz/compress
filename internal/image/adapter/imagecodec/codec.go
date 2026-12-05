@@ -23,6 +23,18 @@ import (
 // ErrTooLarge rejects images whose pixel count would exhaust memory (decompression bombs).
 var ErrTooLarge = errors.New("image too large")
 
+// ErrDecoderPanic: a decoder or encoder library panicked on this file. The
+// panic is turned into this error so one hostile file fails alone instead of
+// stopping every file being compressed in parallel.
+var ErrDecoderPanic = errors.New("image library failed on this file")
+
+// guard converts a panic in a third-party codec into ErrDecoderPanic.
+func guard(err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("%w: %v", ErrDecoderPanic, r)
+	}
+}
+
 // maxPixels caps decoded size: 100 MP covers any phone camera with room to spare.
 const maxPixels = 100_000_000
 
@@ -30,7 +42,8 @@ const maxPixels = 100_000_000
 type Codec struct{}
 
 // Decode checks the header size first, decodes, then applies EXIF orientation.
-func (Codec) Decode(src []byte) (image.Image, error) {
+func (Codec) Decode(src []byte) (img image.Image, err error) {
+	defer guard(&err)
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
 		return nil, fmt.Errorf("read header: %w", err)
@@ -42,7 +55,7 @@ func (Codec) Decode(src []byte) (image.Image, error) {
 	if err := checkWebPFrames(src, maxPixels); err != nil {
 		return nil, err
 	}
-	img, _, err := image.Decode(bytes.NewReader(src))
+	img, _, err = image.Decode(bytes.NewReader(src))
 	if err != nil {
 		return nil, err
 	}
@@ -57,9 +70,9 @@ func (Codec) Decode(src []byte) (image.Image, error) {
 }
 
 // Encode writes JPEG (baseline, 4:2:0) or PNG (best compression). No metadata is written.
-func (Codec) Encode(img image.Image, f domain.Format, quality int) ([]byte, error) {
+func (Codec) Encode(img image.Image, f domain.Format, quality int) (out []byte, err error) {
+	defer guard(&err)
 	var buf bytes.Buffer
-	var err error
 	switch f {
 	case domain.FormatJPEG:
 		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality})

@@ -2,11 +2,38 @@
 
 ## Reporting a vulnerability
 
-Please report privately through GitHub's **Report a vulnerability** button on the
-repository's Security tab. Do not open a public issue. You will get an answer
-within 7 days.
+Report privately at
+**https://github.com/prastuvwxyz/compress/security/advisories/new**
+(GitHub private vulnerability reporting). Please do not open a public issue,
+pull request or discussion for a security problem.
 
-Only the latest release is supported.
+Include what you can: the version (`compress version`), the platform, the input
+or a way to build it, and what happened. A file that crashes or hangs
+`compress` is a valid report.
+
+## Disclosure process
+
+| Step | Target time |
+|---|---|
+| Acknowledge the report | 3 days |
+| Confirm or reject it, with reasoning | 7 days |
+| Fix released for a confirmed issue | 30 days (sooner for anything that leaks data or writes outside the output path) |
+| Public advisory, crediting the reporter unless they prefer not | when the fix is released |
+
+Coordinated disclosure: please keep the details private until the advisory is
+published, or 90 days after the report, whichever comes first.
+
+## Supported versions
+
+Only the latest release receives fixes. Release binaries carry signed SLSA
+provenance; verify one with
+[`slsa-verifier`](https://github.com/slsa-framework/slsa-verifier):
+
+```sh
+slsa-verifier verify-artifact compress_v0.1.0_darwin_arm64.tar.gz \
+  --provenance-path multiple.intoto.jsonl \
+  --source-uri github.com/prastuvwxyz/compress --source-tag v0.1.0
+```
 
 ## Threat model
 
@@ -21,8 +48,10 @@ permissions on the user's own machine.
 | Others on the machine read the output | Outputs are created `0600` |
 | Overwriting the original or another file | An output that resolves to its input is refused; existing outputs need `--force`; symlinks are never written through; writes go to a temp file and are moved into place atomically |
 | Decompression bombs | Inputs over 256 MB are refused; images over 100 megapixels are refused from the header before decoding; WebP frame sizes are checked against the canvas; decoded size must match the header |
-| Vulnerable dependencies | Four dependencies, all widely used (`golang.org/x/image`, `golang.org/x/sync`, `samber/lo`, `pelletier/go-toml`); `govulncheck` and `gosec` run on every change and daily, CodeQL on every change and weekly; Dependabot watches modules and actions; CI actions are pinned to commit SHAs |
-| Vulnerable Go standard library | `go.mod` pins a patched toolchain |
+| Malformed files crash the run | Parsers are fuzzed on every pull request and daily; a panic inside an image library becomes an error for that one file instead of stopping the batch |
+| Vulnerable dependencies | Four dependencies, all widely used (`golang.org/x/image`, `golang.org/x/sync`, `samber/lo`, `pelletier/go-toml`); `govulncheck` and `gosec` on every change and daily, CodeQL on every change and weekly; Dependabot updates daily; CI actions pinned to commit SHAs |
+| Vulnerable Go standard library | `go.mod` pins a patched toolchain; the daily `govulncheck` fails when a new stdlib CVE is published |
+| Tampered release binaries | Built only by the release workflow, with signed SLSA level 3 provenance |
 
 ## Out of scope
 
