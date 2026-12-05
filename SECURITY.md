@@ -21,7 +21,7 @@ permissions on the user's own machine.
 | Others on the machine read the output | Outputs are created `0600` |
 | Overwriting the original or another file | An output that resolves to its input is refused; existing outputs need `--force`; symlinks are never written through; writes go to a temp file and are moved into place atomically |
 | Decompression bombs | Inputs over 256 MB are refused; images over 100 megapixels are refused from the header before decoding; WebP frame sizes are checked against the canvas; decoded size must match the header |
-| Vulnerable dependencies | Four dependencies, all widely used (`golang.org/x/image`, `golang.org/x/sync`, `samber/lo`, `pelletier/go-toml`); `govulncheck` and `gosec` run in CI; Dependabot watches modules and actions; CI actions are pinned to commit SHAs |
+| Vulnerable dependencies | Four dependencies, all widely used (`golang.org/x/image`, `golang.org/x/sync`, `samber/lo`, `pelletier/go-toml`); `govulncheck` and `gosec` run on every change and daily, CodeQL on every change and weekly; Dependabot watches modules and actions; CI actions are pinned to commit SHAs |
 | Vulnerable Go standard library | `go.mod` pins a patched toolchain |
 
 ## Out of scope

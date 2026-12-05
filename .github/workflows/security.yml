@@ -38,11 +38,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: gosec (SARIF)
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -no-fail -fmt sarif -out gosec.sarif ./...
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      # One run: SARIF for the Security tab, text in the log, non-zero exit on findings.
+      - name: gosec
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -fmt sarif -out gosec.sarif -stdout -verbose text ./...
+      # Upload even when gosec failed, so the findings are visible. Skipped for
+      # pull requests from forks: their token cannot write security events.
+      - if: always() && hashFiles('gosec.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: gosec.sarif
           category: gosec
-      - name: gosec (fail on findings)
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet ./...
