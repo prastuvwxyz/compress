@@ -1,0 +1,12 @@
+# idcompress settings. Every key is optional: an absent key keeps the preset's value.
+# Order of precedence: preset < this file < command-line flags.
+# An unknown key is an error, so a typo cannot pass silently.
+
+preset        = "standard"  # archive | standard | small
+format        = "jpeg"      # jpeg | png
+max_long_edge = 1600        # px; the photo is downscaled to fit, never upscaled
+min_long_edge = 1200        # px; floor when shrinking to meet target_kb (keeps the NIK readable)
+quality       = 85          # JPEG quality to start from, 1-100
+min_quality   = 70          # lowest JPEG quality allowed to meet target_kb
+target_kb     = 500         # size cap in KB; 0 = no cap
+grayscale     = false       # drop colour (smaller; some KYC checks want the colour card)
