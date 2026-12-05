@@ -329,8 +329,13 @@ func report(out io.Writer, s domain.Settings, outs []outcome) error {
 		}
 		r := o.res
 		note := "ok"
-		if !r.TargetMet {
+		switch {
+		case !r.TargetMet && r.CapIsInput:
+			note = "NOT smaller than input: already compressed below what these settings reach (try -preset small or lower -min-quality / -min-long-edge)"
+		case !r.TargetMet:
 			note = "target not met (stopped at min_quality/min_long_edge to keep text readable)"
+		case r.CapIsInput && r.Width == r.OriginalWidth && r.Height == r.OriginalHeight:
+			note = "ok (quality lowered to stay smaller than the input)"
 		}
 		saved := 100 - 100*float64(len(r.Data))/float64(r.InputBytes)
 		fmt.Fprintf(&tw, "%s → %s\t%s\t%s\t%.0f%%\t%dx%d → %dx%d\t%d\t%s\n",

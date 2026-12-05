@@ -52,11 +52,13 @@ func TestCompress(t *testing.T) {
 		wantW, wantH  int
 		wantQ         int
 		wantTargetMet bool
+		inputBytes    int // 0 → a large input, so only target_kb caps
+		wantCapInput  bool
 	}{
 		{
 			name: "no cap: downscale once at quality", srcW: 4000, srcH: 3000,
 			s:     func(t *testing.T) domain.Settings { return mustSettings(t, domain.FormatJPEG, 1600, 1200, 85, 70, 0) },
-			wantW: 1600, wantH: 1200, wantQ: 85, wantTargetMet: true,
+			wantW: 1600, wantH: 1200, wantQ: 85, wantTargetMet: true, wantCapInput: true,
 		},
 		{
 			name: "fits at top quality", srcW: 1000, srcH: 500,
@@ -100,14 +102,42 @@ func TestCompress(t *testing.T) {
 			},
 			wantW: 729, wantH: 365, wantQ: 0, wantTargetMet: true,
 		},
+		{
+			// Already-compressed input of 400 001 bytes, target 1 MB: cap becomes 400 000 → q80, not q85 (425 000 > input).
+			name: "never larger than input", srcW: 1000, srcH: 500, inputBytes: 400_001,
+			s: func(t *testing.T) domain.Settings {
+				return mustSettings(t, domain.FormatJPEG, 1600, 1000, 85, 70, 1_000_000)
+			},
+			wantW: 1000, wantH: 500, wantQ: 80, wantTargetMet: true, wantCapInput: true,
+		},
+		{
+			// No target at all still caps at the input size.
+			name: "no target still capped by input", srcW: 1000, srcH: 500, inputBytes: 400_001,
+			s:     func(t *testing.T) domain.Settings { return mustSettings(t, domain.FormatJPEG, 1600, 1000, 85, 70, 0) },
+			wantW: 1000, wantH: 500, wantQ: 80, wantTargetMet: true, wantCapInput: true,
+		},
+		{
+			name: "input smaller than settings can reach", srcW: 1000, srcH: 500, inputBytes: 1000,
+			s: func(t *testing.T) domain.Settings {
+				return mustSettings(t, domain.FormatJPEG, 1600, 1000, 85, 70, 500_000)
+			},
+			wantW: 1000, wantH: 500, wantQ: 70, wantTargetMet: false, wantCapInput: true,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			comp := NewCompressor(fakeCodec{c.srcW, c.srcH}, fakeTf{})
-			r, err := comp.Compress(context.Background(), []byte("x"), c.s(t))
+			in := c.inputBytes
+			if in == 0 {
+				in = 100_000_000
+			}
+			r, err := comp.Compress(context.Background(), make([]byte, in), c.s(t))
 			if err != nil {
 				t.Fatal(err)
+			}
+			if r.CapIsInput != c.wantCapInput {
+				t.Fatalf("CapIsInput = %v, want %v (cap %d)", r.CapIsInput, c.wantCapInput, r.CapBytes)
 			}
 			if r.Width != c.wantW || r.Height != c.wantH || r.Quality != c.wantQ || r.TargetMet != c.wantTargetMet {
 				t.Fatalf("got %dx%d q%d met=%v, want %dx%d q%d met=%v",

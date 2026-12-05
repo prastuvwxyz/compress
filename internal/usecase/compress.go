@@ -31,6 +31,18 @@ type Result struct {
 	Height         int
 	Quality        int  // JPEG quality used; 0 for PNG
 	TargetMet      bool // false when the size cap could not be met without going below min_long_edge / min_quality
+	CapBytes       int  // the size cap applied: min(target, input − 1 byte)
+	CapIsInput     bool // the cap came from the input size, not from target_kb
+}
+
+// sizeCap is the cap actually applied. Output must be smaller than the input:
+// an already-compressed photo (WhatsApp, a scanner) re-encoded at the preset's
+// quality can come out larger, which defeats the point of compressing it.
+func sizeCap(target, input int) (capBytes int, fromInput bool) {
+	if target > 0 && target < input {
+		return target, false
+	}
+	return max(1, input-1), true
 }
 
 // shrinkStep is how much the long edge drops per round when the size cap is not
@@ -38,7 +50,7 @@ type Result struct {
 const shrinkNum, shrinkDen = 9, 10
 
 // Compress decodes src, downsizes it to max_long_edge, and picks the highest
-// quality (then the largest size) that fits the size cap. It never goes below
+// quality (then the largest size) that fits the size cap (see sizeCap). It never goes below
 // min_quality or min_long_edge: when the cap cannot be met it returns the
 // smallest permitted encoding with TargetMet=false, because a readable ID card
 // matters more than the cap.
@@ -55,14 +67,15 @@ func (c *Compressor) Compress(ctx context.Context, src []byte, s domain.Settings
 	long := min(s.MaxLongEdge(), origLong)
 	floor := min(s.MinLongEdge(), long)
 
-	res := Result{InputBytes: len(src), OriginalWidth: ow, OriginalHeight: oh}
+	capBytes, fromInput := sizeCap(s.TargetBytes(), len(src))
+	res := Result{InputBytes: len(src), OriginalWidth: ow, OriginalHeight: oh, CapBytes: capBytes, CapIsInput: fromInput}
 	for {
 		w, h := domain.FitWithin(ow, oh, long)
 		scaled := img
 		if w != ow || h != oh {
 			scaled = c.tf.Resize(img, w, h)
 		}
-		data, q, fits, err := c.encodeToFit(ctx, scaled, s)
+		data, q, fits, err := c.encodeToFit(ctx, scaled, s, capBytes)
 		if err != nil {
 			return Result{}, err
 		}
@@ -74,12 +87,10 @@ func (c *Compressor) Compress(ctx context.Context, src []byte, s domain.Settings
 	}
 }
 
-// encodeToFit encodes img once when there is no cap (or for PNG, which has no
-// quality knob); otherwise it binary-searches the highest JPEG quality in
-// [min_quality, quality] whose output fits the cap.
-func (c *Compressor) encodeToFit(ctx context.Context, img image.Image, s domain.Settings) ([]byte, int, bool, error) {
-	target := s.TargetBytes()
-	fits := func(b []byte) bool { return target == 0 || len(b) <= target }
+// encodeToFit encodes PNG once (no quality knob); for JPEG it binary-searches the
+// highest quality in [min_quality, quality] whose output fits capBytes.
+func (c *Compressor) encodeToFit(ctx context.Context, img image.Image, s domain.Settings, capBytes int) ([]byte, int, bool, error) {
+	fits := func(b []byte) bool { return len(b) <= capBytes }
 
 	if s.Format() == domain.FormatPNG {
 		b, err := c.encode(ctx, img, s.Format(), 0)
