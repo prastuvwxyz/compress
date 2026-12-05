@@ -3,6 +3,9 @@
 [![ci](https://github.com/prastuvwxyz/compress/actions/workflows/ci.yml/badge.svg)](https://github.com/prastuvwxyz/compress/actions/workflows/ci.yml)
 [![security](https://github.com/prastuvwxyz/compress/actions/workflows/security.yml/badge.svg)](https://github.com/prastuvwxyz/compress/actions/workflows/security.yml)
 [![codeql](https://github.com/prastuvwxyz/compress/actions/workflows/codeql.yml/badge.svg)](https://github.com/prastuvwxyz/compress/actions/workflows/codeql.yml)
+[![fuzz](https://github.com/prastuvwxyz/compress/actions/workflows/fuzz.yml/badge.svg)](https://github.com/prastuvwxyz/compress/actions/workflows/fuzz.yml)
+[![release](https://img.shields.io/github/v/release/prastuvwxyz/compress)](https://github.com/prastuvwxyz/compress/releases/latest)
+[![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://slsa.dev)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/prastuvwxyz/compress/badge)](https://scorecard.dev/viewer/?uri=github.com/prastuvwxyz/compress)
 [![Go Reference](https://pkg.go.dev/badge/github.com/prastuvwxyz/compress.svg)](https://pkg.go.dev/github.com/prastuvwxyz/compress)
 [![Go Report Card](https://goreportcard.com/badge/github.com/prastuvwxyz/compress)](https://goreportcard.com/report/github.com/prastuvwxyz/compress)
@@ -33,9 +36,18 @@ Each guarantee is enforced by code or by a test, not only by this text.
 | The input is never overwritten, and nothing is written through a symlink | `internal/adapter/fsstore` (temp file + link/rename, `Lstat` checks); tested |
 | Output files are owner-only (`0600`) | `fsstore.Write`; tested |
 | Hostile files are refused before they exhaust memory | 256 MB input cap, 100-megapixel cap read from the header, WebP frame-size check |
+| A malformed file cannot crash the run | every parser of untrusted bytes is fuzzed on each pull request and daily (`fuzz` badge); a panic while compressing one file (in any decoder or library) fails that file only; the batch goes on |
+| Release binaries are what this repository built | signed SLSA level 3 provenance on every release |
 | Clean security scans | `govulncheck` and `gosec` on every change **and daily** (`security` badge); CodeQL `security-extended` on every change and weekly; OpenSSF Scorecard weekly |
 
 ## Install
+
+**Prebuilt binary:** download the archive for your platform from
+[Releases](https://github.com/prastuvwxyz/compress/releases/latest) (macOS,
+Linux, Windows; amd64 and arm64). Each release has `checksums.txt` and signed
+provenance; see [SECURITY.md](SECURITY.md#supported-versions) to verify it.
+
+**With Go:**
 
 ```sh
 go install github.com/prastuvwxyz/compress/cmd/compress@latest
@@ -150,7 +162,11 @@ its signatures in `kernel/media.go`, and one line in `cmd/compress/main.go`.
 ```sh
 make test    # unit, end-to-end, offline and architecture tests, with -race
 make check   # + gofmt, vet, golangci-lint, gosec, govulncheck
+make fuzz    # every fuzz target for FUZZTIME (default 30s) each
 ```
+
+Releases: push a tag `vX.Y.Z` on `main`; the release workflow builds, publishes
+and signs.
 
 The Go toolchain is pinned in `go.mod` to a patched release.
 
@@ -163,8 +179,13 @@ Status badges at the top of this page:
 | ci | formatting, vet, tests with `-race` (including the offline and architecture tests), golangci-lint | every push and pull request |
 | security | `govulncheck` (known CVEs in dependencies and the Go standard library) and `gosec` (insecure code patterns) | every push, pull request, and **daily**, so a newly published CVE turns it red without a code change |
 | codeql | GitHub CodeQL, `security-extended` queries | every push, pull request, and weekly |
+| fuzz | Go native fuzzing of the EXIF, WebP and image decoders and the size/path arithmetic | 20 s per target on every pull request, 5 min per target daily |
 | OpenSSF Scorecard | the repository's security practices: pinned dependencies, token permissions, code review, … | weekly and on `main` |
 
 Findings from gosec, CodeQL and Scorecard are listed in the repository's Security tab.
+
+Staying current: Dependabot checks Go modules daily and GitHub Actions weekly;
+patch and minor updates merge themselves once every required check passes,
+major updates wait for review.
 
 See [SECURITY.md](SECURITY.md). License: [MIT](LICENSE).

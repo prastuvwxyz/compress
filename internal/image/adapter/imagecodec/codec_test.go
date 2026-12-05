@@ -55,7 +55,7 @@ func TestOrient(t *testing.T) {
 }
 
 // withOrientation inserts a minimal big-endian EXIF APP1 segment carrying tag 0x0112.
-func withOrientation(t *testing.T, jpg []byte, o uint16) []byte {
+func withOrientation(t testing.TB, jpg []byte, o uint16) []byte {
 	t.Helper()
 	var tiff bytes.Buffer
 	tiff.WriteString("MM")

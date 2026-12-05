@@ -1,4 +1,4 @@
-.PHONY: build install test lint check
+.PHONY: build install test lint check fuzz
 
 # Release builds: reproducible, no cgo, version stamped.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -22,3 +22,19 @@ lint:
 check: lint test
 	gosec -quiet ./...
 	govulncheck ./...
+
+FUZZTIME ?= 30s
+FUZZ_TARGETS := \
+	./internal/image/adapter/imagecodec:FuzzDecode \
+	./internal/image/adapter/imagecodec:FuzzJPEGOrientation \
+	./internal/image/adapter/imagecodec:FuzzCheckWebPFrames \
+	./internal/image/domain:FuzzFitWithin \
+	./internal/image/domain:FuzzNextLongEdge \
+	./internal/kernel:FuzzCapFor \
+	./internal/kernel:FuzzOutputPath
+
+fuzz:
+	@set -e; for t in $(FUZZ_TARGETS); do \
+		pkg=$${t%%:*}; name=$${t##*:}; echo "== $$name"; \
+		go test $$pkg -run '^$$' -fuzz "^$$name\$$" -fuzztime $(FUZZTIME); \
+	done

@@ -52,8 +52,16 @@ func (b *Batch) Run(ctx context.Context, req domain.Request) (domain.Report, err
 	return domain.Report{Items: items}, nil
 }
 
-func (b *Batch) runOne(ctx context.Context, j domain.Job, overwrite bool) domain.Item {
-	item := domain.Item{Job: j}
+// runOne compresses one file. A panic anywhere in it (decoder, resampler, a
+// future media kind) becomes ErrCompressorPanic for this file: a hostile input
+// must not stop the other files running in parallel.
+func (b *Batch) runOne(ctx context.Context, j domain.Job, overwrite bool) (item domain.Item) {
+	item = domain.Item{Job: j}
+	defer func() {
+		if r := recover(); r != nil {
+			item = domain.Item{Job: j, Err: fmt.Errorf("%w: %v", domain.ErrCompressorPanic, r)}
+		}
+	}()
 	// Checked before the work so a refused file costs nothing; Write checks again atomically.
 	if item.Err = b.store.CheckWritable(j.Output, overwrite); item.Err != nil {
 		return item

@@ -193,3 +193,29 @@ func TestRunOneFailureDoesNotStopOthers(t *testing.T) {
 		t.Fatalf("ok=%d failed=%d, want 1/1", rep.Succeeded(), rep.Failed())
 	}
 }
+
+// panicCompressor panics on files whose content contains "boom".
+type panicCompressor struct{ halfCompressor }
+
+func (p panicCompressor) Compress(ctx context.Context, src []byte) (kernel.Result, error) {
+	if strings.Contains(string(src), "boom") {
+		panic("decoder bug")
+	}
+	return p.halfCompressor.Compress(ctx, src)
+}
+
+func TestRunPanicFailsOnlyThatFile(t *testing.T) {
+	t.Parallel()
+	st := newMemStore(map[string]string{"d/bad.jpg": jpegHead + "boom", "d/good.jpg": jpegHead})
+	rep, err := NewBatch(st, panicCompressor{halfCompressor{ext: ".jpg"}}).Run(context.Background(),
+		domain.Request{Inputs: []string{"d"}, Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Succeeded() != 1 || !errors.Is(rep.Items[0].Err, domain.ErrCompressorPanic) {
+		t.Fatalf("want bad.jpg failed with ErrCompressorPanic and good.jpg written: %+v", rep.Items)
+	}
+	if _, err := st.Read("d/bad.min.jpg"); err == nil {
+		t.Fatal("nothing may be written for the file that panicked")
+	}
+}
