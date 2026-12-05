@@ -8,7 +8,6 @@
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://slsa.dev)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/prastuvwxyz/compress/badge)](https://scorecard.dev/viewer/?uri=github.com/prastuvwxyz/compress)
 [![Go Reference](https://pkg.go.dev/badge/github.com/prastuvwxyz/compress.svg)](https://pkg.go.dev/github.com/prastuvwxyz/compress)
-[![Go Report Card](https://goreportcard.com/badge/github.com/prastuvwxyz/compress)](https://goreportcard.com/report/github.com/prastuvwxyz/compress)
 [![Go version](https://img.shields.io/github/go-mod/go-version/prastuvwxyz/compress)](go.mod)
 [![License: MIT](https://img.shields.io/github/license/prastuvwxyz/compress)](LICENSE)
 
@@ -165,8 +164,9 @@ make check   # + gofmt, vet, golangci-lint, gosec, govulncheck
 make fuzz    # every fuzz target for FUZZTIME (default 30s) each
 ```
 
-Releases: push a tag `vX.Y.Z` on `main`; the release workflow builds, publishes
-and signs.
+Releases: push a tag `vX.Y.Z` on `main`; the release workflow tests, builds and
+publishes with [GoReleaser](.goreleaser.yaml), then signs SLSA provenance.
+Release tags cannot be moved or deleted.
 
 The Go toolchain is pinned in `go.mod` to a patched release.
 
@@ -188,4 +188,5 @@ Staying current: Dependabot checks Go modules daily and GitHub Actions weekly;
 patch and minor updates merge themselves once every required check passes,
 major updates wait for review.
 
-See [SECURITY.md](SECURITY.md). License: [MIT](LICENSE).
+See [SECURITY.md](SECURITY.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+License: [MIT](LICENSE).
