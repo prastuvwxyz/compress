@@ -38,9 +38,17 @@ func (Codec) Decode(src []byte) (image.Image, error) {
 	if int64(cfg.Width)*int64(cfg.Height) > maxPixels {
 		return nil, fmt.Errorf("%dx%d: %w", cfg.Width, cfg.Height, ErrTooLarge)
 	}
+	// DecodeConfig and Decode read different headers in WebP; check the frames too.
+	if err := checkWebPFrames(src, maxPixels); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
 		return nil, err
+	}
+	// Backstop for any other header/decoder disagreement.
+	if b := img.Bounds(); b.Dx() != cfg.Width || b.Dy() != cfg.Height {
+		return nil, fmt.Errorf("header says %dx%d, pixels are %dx%d: inconsistent file", cfg.Width, cfg.Height, b.Dx(), b.Dy())
 	}
 	if o := jpegOrientation(src); o != 1 {
 		img = orient(toRGBA(img), o)

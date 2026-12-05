@@ -161,11 +161,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 func processOne(ctx context.Context, comp *usecase.Compressor, s domain.Settings, j job, force bool) outcome {
 	o := outcome{job: j}
-	if !force {
-		if _, err := os.Stat(j.out); err == nil {
-			o.err = fmt.Errorf("%s exists (use -force)", j.out)
-			return o
-		}
+	if o.err = checkTarget(j.out, force); o.err != nil { // early, so no work is wasted
+		return o
 	}
 	src, err := os.ReadFile(j.in)
 	if err != nil {
@@ -176,13 +173,70 @@ func processOne(ctx context.Context, comp *usecase.Compressor, s domain.Settings
 	if o.err != nil {
 		return o
 	}
-	if err := os.MkdirAll(filepath.Dir(j.out), 0o700); err != nil {
-		o.err = err
-		return o
-	}
-	// 0600: ID card images are personal data; only the owner may read them.
-	o.err = os.WriteFile(j.out, o.res.Data, 0o600)
+	o.err = writeOutput(j.out, o.res.Data, force)
 	return o
+}
+
+// checkTarget refuses an output path that is a symlink (it could point anywhere)
+// or a directory, and an existing file unless force is set.
+func checkTarget(path string, force bool) error {
+	fi, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case fi.Mode()&fs.ModeSymlink != 0:
+		return fmt.Errorf("%s is a symlink; refusing to write through it", path)
+	case !fi.Mode().IsRegular():
+		return fmt.Errorf("%s is not a regular file", path)
+	case !force:
+		return fmt.Errorf("%s exists (use -force)", path)
+	}
+	return nil
+}
+
+// writeOutput writes to a fresh temp file beside path (0600: ID card images are
+// personal data), then moves it into place. Without force it hard-links, which
+// fails if anything appeared at path meanwhile; with force it renames, which
+// replaces a directory entry and never follows a symlink.
+func writeOutput(path string, data []byte, force bool) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := checkTarget(path, force); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".idcompress-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }() // no-op after a successful rename
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if force {
+		return os.Rename(tmpName, path)
+	}
+	if err := os.Link(tmpName, path); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("%s exists (use -force)", path)
+		}
+		return err
+	}
+	return nil
 }
 
 // collectJobs expands files and directories (recursively) into input→output pairs.
@@ -239,10 +293,23 @@ func outPath(in, root, outDir string, f domain.Format) string {
 	return filepath.Join(outDir, rel, stem+f.Ext())
 }
 
+// sameFile reports whether writing b would replace a, following symlinks and hard links.
 func sameFile(a, b string) bool {
-	aa, err1 := filepath.Abs(a)
-	bb, err2 := filepath.Abs(b)
-	return err1 == nil && err2 == nil && aa == bb
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	if bi, err := os.Stat(b); err == nil {
+		return os.SameFile(ai, bi)
+	}
+	ra, err1 := filepath.EvalSymlinks(a)
+	rd, err2 := filepath.EvalSymlinks(filepath.Dir(b))
+	if err1 != nil || err2 != nil {
+		ab, _ := filepath.Abs(b)
+		aa, _ := filepath.Abs(a)
+		return aa == ab
+	}
+	return ra == filepath.Join(rd, filepath.Base(b))
 }
 
 func report(out io.Writer, s domain.Settings, outs []outcome) error {

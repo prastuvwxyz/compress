@@ -86,3 +86,67 @@ func TestRunRejectsBadSettings(t *testing.T) {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }
+
+func TestRunNeverWritesThroughSymlink(t *testing.T) {
+	t.Parallel()
+	dir, outside := t.TempDir(), t.TempDir()
+	src := filepath.Join(dir, "a.jpg")
+	writeJPEG(t, src, 200, 100)
+	victim := filepath.Join(outside, "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dir, "a.min.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	var so, se bytes.Buffer
+	for _, args := range [][]string{{src}, {"-force", src}} {
+		if code := run(context.Background(), args, &so, &se); code != 1 {
+			t.Fatalf("%v: exit %d, want 1 (refused)", args, code)
+		}
+	}
+	if got, _ := os.ReadFile(victim); string(got) != "keep me" {
+		t.Fatalf("symlink target was overwritten: %q", got)
+	}
+	if !strings.Contains(so.String(), "symlink") {
+		t.Fatalf("report should name the symlink:\n%s", so.String())
+	}
+}
+
+func TestRunForceReplacesRegularFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "a.jpg")
+	writeJPEG(t, src, 200, 100)
+	out := filepath.Join(dir, "a.min.jpg")
+	if err := os.WriteFile(out, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var so, se bytes.Buffer
+	if code := run(context.Background(), []string{"-force", src}, &so, &se); code != 0 {
+		t.Fatalf("exit %d: %s", code, so.String())
+	}
+	if got, _ := os.ReadFile(out); string(got) == "old" {
+		t.Fatal("output not replaced")
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, ".idcompress-*"))
+	if len(left) != 0 {
+		t.Fatalf("temp files left behind: %v", left)
+	}
+}
+
+func TestRunRefusesSymlinkedInputAsOutput(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real.jpg")
+	writeJPEG(t, real, 100, 100)
+	other := t.TempDir()
+	// out/real.jpg is a symlink to the input: -o other must be refused, not overwrite the input.
+	if err := os.Symlink(real, filepath.Join(other, "real.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	var so, se bytes.Buffer
+	if code := run(context.Background(), []string{"-force", "-o", other, real}, &so, &se); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}

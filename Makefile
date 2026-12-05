@@ -1,4 +1,4 @@
-.PHONY: build test check
+.PHONY: build install test check
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/idcompress ./cmd/idcompress
 test:
@@ -9,3 +9,5 @@ check: test
 	golangci-lint run ./...
 	gosec -quiet ./...
 	govulncheck ./...
+install: build
+	install -m 0755 bin/idcompress $(HOME)/.local/bin/idcompress
