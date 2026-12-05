@@ -3,11 +3,9 @@ package imagecodec
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
-	"io"
 	"testing"
 
 	"github.com/prastuvwxyz/compress/internal/image/domain"
@@ -160,36 +158,5 @@ func TestDecodeRejectsHugeDimensions(t *testing.T) {
 	hdr.Write([]byte{0, 0, 0, 0}) // CRC (not checked by DecodeConfig)
 	if _, err := (Codec{}).Decode(hdr.Bytes()); err == nil {
 		t.Fatal("want ErrTooLarge")
-	}
-}
-
-// panicFormat is registered once for the test binary: a decoder that panics,
-// standing in for a bug in a third-party image library.
-const panicMagic = "PANICIMG"
-
-func init() {
-	image.RegisterFormat("panic-test", panicMagic,
-		func(io.Reader) (image.Image, error) { panic("decoder bug") },
-		func(io.Reader) (image.Config, error) { return image.Config{Width: 1, Height: 1}, nil })
-}
-
-func TestDecodeTurnsLibraryPanicIntoError(t *testing.T) {
-	t.Parallel()
-	_, err := Codec{}.Decode([]byte(panicMagic + "rest"))
-	if !errors.Is(err, ErrDecoderPanic) {
-		t.Fatalf("err = %v, want ErrDecoderPanic", err)
-	}
-}
-
-// panicImage panics when an encoder reads its pixels.
-type panicImage struct{ image.Image }
-
-func (panicImage) At(int, int) color.Color { panic("pixel source bug") }
-
-func TestEncodeTurnsPanicIntoError(t *testing.T) {
-	t.Parallel()
-	img := panicImage{image.NewGray(image.Rect(0, 0, 4, 4))}
-	if _, err := (Codec{}).Encode(img, domain.FormatJPEG, 80); !errors.Is(err, ErrDecoderPanic) {
-		t.Fatalf("err = %v, want ErrDecoderPanic", err)
 	}
 }

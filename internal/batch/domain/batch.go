@@ -23,6 +23,9 @@ var (
 	ErrUnsafeOutput = errors.New("output path is a symlink or not a regular file")
 	// ErrUnsupportedKind: the file's content is not a kind any compressor handles.
 	ErrUnsupportedKind = errors.New("unsupported file type")
+	// ErrCompressorPanic: compressing this file panicked (a bug, possibly in a
+	// third-party decoder, triggered by this file). Only this file fails.
+	ErrCompressorPanic = errors.New("compressor crashed on this file")
 )
 
 // Request is one run.

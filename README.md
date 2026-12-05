@@ -36,7 +36,7 @@ Each guarantee is enforced by code or by a test, not only by this text.
 | The input is never overwritten, and nothing is written through a symlink | `internal/adapter/fsstore` (temp file + link/rename, `Lstat` checks); tested |
 | Output files are owner-only (`0600`) | `fsstore.Write`; tested |
 | Hostile files are refused before they exhaust memory | 256 MB input cap, 100-megapixel cap read from the header, WebP frame-size check |
-| A malformed file cannot crash the run | every parser of untrusted bytes is fuzzed on each pull request and daily (`fuzz` badge); a panic inside an image library becomes an error for that one file |
+| A malformed file cannot crash the run | every parser of untrusted bytes is fuzzed on each pull request and daily (`fuzz` badge); a panic while compressing one file (in any decoder or library) fails that file only; the batch goes on |
 | Release binaries are what this repository built | signed SLSA level 3 provenance on every release |
 | Clean security scans | `govulncheck` and `gosec` on every change **and daily** (`security` badge); CodeQL `security-extended` on every change and weekly; OpenSSF Scorecard weekly |
 

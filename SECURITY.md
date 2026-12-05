@@ -48,7 +48,7 @@ permissions on the user's own machine.
 | Others on the machine read the output | Outputs are created `0600` |
 | Overwriting the original or another file | An output that resolves to its input is refused; existing outputs need `--force`; symlinks are never written through; writes go to a temp file and are moved into place atomically |
 | Decompression bombs | Inputs over 256 MB are refused; images over 100 megapixels are refused from the header before decoding; WebP frame sizes are checked against the canvas; decoded size must match the header |
-| Malformed files crash the run | Parsers are fuzzed on every pull request and daily; a panic inside an image library becomes an error for that one file instead of stopping the batch |
+| Malformed files crash the run | Parsers are fuzzed on every pull request and daily; a panic while compressing one file (in any decoder or library) fails that file only instead of stopping the batch |
 | Vulnerable dependencies | Four dependencies, all widely used (`golang.org/x/image`, `golang.org/x/sync`, `samber/lo`, `pelletier/go-toml`); `govulncheck` and `gosec` on every change and daily, CodeQL on every change and weekly; Dependabot updates daily; CI actions pinned to commit SHAs |
 | Vulnerable Go standard library | `go.mod` pins a patched toolchain; the daily `govulncheck` fails when a new stdlib CVE is published |
 | Tampered release binaries | Built only by the release workflow, with signed SLSA level 3 provenance |
