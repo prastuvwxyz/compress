@@ -50,7 +50,7 @@ func Load(path string) (preset string, o domain.Overrides, err error) {
 	o.MaxLongEdge, o.MinLongEdge = f.MaxLongEdge, f.MinLongEdge
 	o.Quality, o.MinQuality, o.Grayscale = f.Quality, f.MinQuality, f.Grayscale
 	if f.TargetKB != nil {
-		b := *f.TargetKB * 1024
+		b := domain.KBToBytes(*f.TargetKB)
 		o.TargetBytes = &b
 	}
 	return f.Preset, o, nil

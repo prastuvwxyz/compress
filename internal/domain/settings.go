@@ -138,6 +138,13 @@ func (s Settings) With(o Overrides) (Settings, error) {
 	return n, n.validate()
 }
 
+// BytesPerKB is the SI kilobyte, as macOS Finder and most file managers count it.
+// A file ≤ N×1000 bytes also passes an upload limit that counts N×1024.
+const BytesPerKB = 1000
+
+// KBToBytes converts a size in KB (SI) to bytes.
+func KBToBytes(kb int) int { return kb * BytesPerKB }
+
 // Presets. Sizing reasoning: an ID-1 card (KTP, SIM) is 85.6 × 54 mm; 1000 px across
 // the long edge is ≈ 300 dpi on the card itself, the usual floor for reading the NIK
 // and small print. A phone photo rarely fills the frame with the card, hence the
@@ -148,9 +155,9 @@ var presets = map[string]Settings{
 	// archive: near-lossless copy for storage; no size cap.
 	"archive": {format: FormatJPEG, maxLongEdge: 2400, minLongEdge: 2400, quality: 92, minQuality: 92, targetBytes: 0},
 	// standard: upload / KYC default; ≤ 500 KB, text stays sharp.
-	"standard": {format: FormatJPEG, maxLongEdge: 1600, minLongEdge: 1200, quality: 85, minQuality: 70, targetBytes: 500 * 1024},
+	"standard": {format: FormatJPEG, maxLongEdge: 1600, minLongEdge: 1200, quality: 85, minQuality: 70, targetBytes: 500 * BytesPerKB},
 	// small: tight upload limits (≤ 200 KB) e.g. forms that cap attachments.
-	"small": {format: FormatJPEG, maxLongEdge: 1200, minLongEdge: 1000, quality: 80, minQuality: 60, targetBytes: 200 * 1024},
+	"small": {format: FormatJPEG, maxLongEdge: 1200, minLongEdge: 1000, quality: 80, minQuality: 60, targetBytes: 200 * BytesPerKB},
 }
 
 // Preset returns a copy of the named preset.

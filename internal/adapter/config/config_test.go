@@ -24,7 +24,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preset != "small" || *o.Format != domain.FormatJPEG || *o.TargetBytes != 150*1024 || !*o.Grayscale {
+	if preset != "small" || *o.Format != domain.FormatJPEG || *o.TargetBytes != 150_000 || !*o.Grayscale {
 		t.Fatalf("got preset=%q %+v", preset, o)
 	}
 	if o.Quality != nil || o.MaxLongEdge != nil {

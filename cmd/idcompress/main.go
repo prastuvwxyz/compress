@@ -59,7 +59,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		minEdge  = fl.Int("min-long-edge", 0, "never shrink below this px to meet the size cap")
 		quality  = fl.Int("quality", 0, "JPEG quality to start from (1-100)")
 		minQ     = fl.Int("min-quality", 0, "lowest JPEG quality allowed to meet the size cap")
-		targetKB = fl.Int("target-kb", 0, "size cap in KB; 0 = no cap")
+		targetKB = fl.Int("target-kb", 0, "size cap in KB (1 KB = 1000 bytes, as Finder counts); 0 = no cap")
 		gray     = fl.Bool("grayscale", false, "drop colour")
 	)
 	fl.Usage = func() {
@@ -115,7 +115,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		flagO.MinQuality = minQ
 	}
 	if set["target-kb"] {
-		b := *targetKB * 1024
+		b := domain.KBToBytes(*targetKB)
 		flagO.TargetBytes = &b
 	}
 	if set["grayscale"] {
@@ -351,7 +351,7 @@ func report(out io.Writer, s domain.Settings, outs []outcome) error {
 	return err
 }
 
-func kb(n int) string { return fmt.Sprintf("%.0f KB", float64(n)/1024) }
+func kb(n int) string { return fmt.Sprintf("%.0f KB", float64(n)/domain.BytesPerKB) }
 
 func printPresets(out io.Writer) error {
 	var tw strings.Builder

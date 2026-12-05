@@ -8,5 +8,5 @@ max_long_edge = 1600        # px; the photo is downscaled to fit, never upscaled
 min_long_edge = 1200        # px; floor when shrinking to meet target_kb (keeps the NIK readable)
 quality       = 85          # JPEG quality to start from, 1-100
 min_quality   = 70          # lowest JPEG quality allowed to meet target_kb
-target_kb     = 500         # size cap in KB; 0 = no cap
+target_kb     = 500         # size cap in KB (1 KB = 1000 bytes, as macOS Finder counts); 0 = no cap
 grayscale     = false       # drop colour (smaller; some KYC checks want the colour card)

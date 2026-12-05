@@ -11,7 +11,7 @@ output yang sama byte per byte. Tidak ada model, tidak ada upscaling, tidak ada 
 2. **Kecilkan** sampai sisi terpanjang ≤ `max_long_edge` dengan Catmull-Rom (bicubic).
    Foto yang sudah kecil tidak diperbesar.
 3. **Cari quality JPEG tertinggi** di rentang `[min_quality, quality]` yang muat di
-   `target_kb` (binary search).
+   `target_kb` (binary search). 1 KB = 1000 byte, sama seperti hitungan Finder di Mac.
 4. Kalau `min_quality` pun belum muat, **kecilkan lagi 10 % per putaran**, tapi tidak
    pernah di bawah `min_long_edge`. Kalau tetap tidak muat, file tetap ditulis dengan
    ukuran terkecil yang diizinkan dan laporan menandai `target not met`. Teks yang
