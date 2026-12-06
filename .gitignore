@@ -1,3 +1,4 @@
 /bin/
 *.min.jpg
 *.min.png
+/dist/

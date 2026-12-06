@@ -1,0 +1,38 @@
+# GoReleaser builds and publishes a release from a vX.Y.Z tag (see
+# .github/workflows/release.yml). Archive names, contents and checksums match
+# what the hand-written build produced for v0.1.0.
+version: 2
+
+project_name: compress
+
+builds:
+  - id: compress
+    main: ./cmd/compress
+    binary: compress
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Tag }}"]
+    # Reproducible: the binary's mtime is the commit's, not the build machine's clock.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: compress
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: true
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: github-native
+
+release:
+  name_template: "{{ .Tag }}"

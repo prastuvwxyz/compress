@@ -1,8 +1,9 @@
 name: release
 
-# On a version tag: test, cross-compile, publish archives + checksums, and
-# attach signed SLSA level 3 provenance so anyone can verify a binary was built
-# by this workflow from this repository.
+# On a version tag: test; GoReleaser cross-compiles and publishes the archives
+# and checksums (.goreleaser.yaml); then signed SLSA level 3 provenance is
+# attached so anyone can verify a binary was built by this workflow from this
+# repository.
 on:
   push:
     tags: ["v*"]
@@ -20,39 +21,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # GoReleaser reads the previous tag
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: test
         run: go test ./... -count=1
-      - name: build
+      - name: build and publish
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "v2.20.4"
+          args: release --clean
         env:
-          VERSION: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist build
-          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
-            os=${target%/*}; arch=${target#*/}; ext=""
-            [ "$os" = windows ] && ext=.exe
-            name="compress_${VERSION}_${os}_${arch}"
-            mkdir -p "build/$name"
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
-              -ldflags="-s -w -X main.version=$VERSION" -o "build/$name/compress$ext" ./cmd/compress
-            cp LICENSE README.md "build/$name/"
-            if [ "$os" = windows ]; then
-              (cd build && zip -qr "../dist/$name.zip" "$name")
-            else
-              tar -C build -czf "dist/$name.tar.gz" "$name"
-            fi
-          done
-          (cd dist && sha256sum -- * > checksums.txt)
+          GITHUB_TOKEN: ${{ github.token }}
+      # The provenance covers every published file, checksums.txt included.
       - id: hash
-        run: echo "hashes=$(cd dist && sha256sum -- * | base64 -w0)" >> "$GITHUB_OUTPUT"
-      - name: publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ github.ref_name }}
-        run: gh release create "$VERSION" dist/* --title "$VERSION" --generate-notes --verify-tag
+        run: echo "hashes=$(cd dist && sha256sum -- *.tar.gz *.zip checksums.txt | base64 -w0)" >> "$GITHUB_OUTPUT"
 
   provenance:
     needs: build
