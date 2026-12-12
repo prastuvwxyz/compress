@@ -44,7 +44,7 @@ jobs:
       # Upload even when gosec failed, so the findings are visible. Skipped for
       # pull requests from forks: their token cannot write security events.
       - if: always() && hashFiles('gosec.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: gosec.sarif
           category: gosec
